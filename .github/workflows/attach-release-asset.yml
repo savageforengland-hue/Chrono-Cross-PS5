@@ -1,0 +1,48 @@
+name: Attach release asset
+
+on:
+  workflow_dispatch:
+    inputs:
+      asset_url:
+        description: Public URL of the zip file to attach
+        required: true
+        default: https://filebin.net/ps5-homebrew-titles/Chrono-Cross-v1.1-PS5.zip
+      asset_name:
+        description: Release asset file name
+        required: true
+        default: Chrono-Cross-v1.1-PS5.zip
+      sha256:
+        description: Expected SHA256 of the zip file
+        required: true
+        default: 37ec87d3adbc00f02b01ca4af3b4d8b4d03bbe8889d3e7a25f3dd437de310339
+      tag:
+        description: Release tag to attach the asset to
+        required: true
+        default: v1.1
+
+permissions:
+  contents: write
+
+jobs:
+  attach:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download zip
+        env:
+          ASSET_URL: ${{ inputs.asset_url }}
+          ASSET_NAME: ${{ inputs.asset_name }}
+        run: curl -fsSL --retry 3 -A "Mozilla/5.0" -o "$ASSET_NAME" "$ASSET_URL"
+      - name: Verify zip
+        env:
+          SHA256: ${{ inputs.sha256 }}
+          ASSET_NAME: ${{ inputs.asset_name }}
+        run: |
+          echo "$SHA256  $ASSET_NAME" | sha256sum -c -
+          unzip -tq "$ASSET_NAME"
+      - name: Upload to release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          ASSET_NAME: ${{ inputs.asset_name }}
+          TAG: ${{ inputs.tag }}
+        run: gh release upload "$TAG" "$ASSET_NAME" --repo "$GH_REPO" --clobber
